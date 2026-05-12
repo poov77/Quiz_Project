@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Soft Skills Trainer Portal{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <div class="container-fluid">
+        <!-- Sidebar -->
+        <nav class="sidebar">
+            <div class="sidebar-header">
+                <h2>Trainer Portal</h2>
+                <p class="user-info">{{ session.get('admin_username', 'Admin') }}</p>
+            </div>
+            
+            <ul class="nav-menu">
+                <li><a href="{{ url_for('dashboard.admin_dashboard') }}" class="nav-link">Dashboard</a></li>
+                <li><a href="{{ url_for('quiz.quiz_list') }}" class="nav-link">Assessments</a></li>
+                <li><a href="{{ url_for('question.question_bank') }}" class="nav-link">Scenario Bank</a></li>
+                <li><a href="{{ url_for('results.results_index') }}" class="nav-link">Performance Reports</a></li>
+                <li><a href="{{ url_for('auth.admin_logout') }}" class="nav-link logout">Logout</a></li>
+            </ul>
+        </nav>
+        
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Flash Messages -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">
+                            {{ message }}
+                            <button type="button" class="close" onclick="this.parentElement.style.display='none';">&times;</button>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+            
+            <!-- Page Content -->
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+    
+    <script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

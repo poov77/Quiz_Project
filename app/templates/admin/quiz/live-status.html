@@ -1,0 +1,147 @@
+{% extends "layouts/admin_base.html" %}
+
+{% block title %}Live Status - {{ quiz.title }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Live Status: {{ quiz.title }}</h1>
+    <a href="{{ url_for('quiz.quiz_list') }}" class="btn btn-secondary">Back to Quizzes</a>
+</div>
+
+<div class="stats-row">
+    <div class="stat-card">
+        <div class="stat-value">{{ total_students }}</div>
+        <div class="stat-label">Expected Students</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ in_progress }}</div>
+        <div class="stat-label">Currently Attempting</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ submitted }}</div>
+        <div class="stat-label">Submitted</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ not_started }}</div>
+        <div class="stat-label">Not Started</div>
+    </div>
+</div>
+
+<div class="table-section">
+    <h2>Student Attempts</h2>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Student Name</th>
+                <th>Register Number</th>
+                <th>Status</th>
+                <th>Start Time</th>
+                <th>Duration</th>
+                <th>Score</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for attempt in attempts %}
+            <tr>
+                <td>{{ attempt.student_name }}</td>
+                <td>{{ attempt.register_number }}</td>
+                <td>
+                    {% if attempt.status == 'IN_PROGRESS' %}
+                    <span class="badge badge-warning">IN PROGRESS</span>
+                    {% elif attempt.status == 'SUBMITTED' %}
+                    <span class="badge badge-success">SUBMITTED</span>
+                    {% else %}
+                    <span class="badge badge-info">{{ attempt.status }}</span>
+                    {% endif %}
+                </td>
+                <td>{{ attempt.start_time.strftime('%H:%M') if attempt.start_time else '-' }}</td>
+                <td>{{ attempt.time_taken_seconds // 60 if attempt.time_taken_seconds else '-' }} min</td>
+                <td><strong>{% if attempt.score is not none %}{{ attempt.score }}{% else %}-{% endif %}</strong></td>
+                <td>
+                    <a href="{{ url_for('results.results_detail', attempt_id=attempt.id) }}" class="btn-small">View</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    
+    {% if not attempts %}
+    <div class="empty-state">
+        <p>No attempts yet.</p>
+    </div>
+    {% endif %}
+</div>
+
+<style>
+.stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 15px;
+    margin-bottom: 30px;
+}
+
+.stat-card {
+    background: white;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    text-align: center;
+}
+
+.stat-value {
+    font-size: 32px;
+    font-weight: bold;
+    color: #2c3e50;
+}
+
+.stat-label {
+    font-size: 13px;
+    color: #7f8c8d;
+    margin-top: 10px;
+}
+
+.table-section {
+    background: white;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.badge-success {
+    background: #d4edda;
+    color: #155724;
+}
+
+.badge-warning {
+    background: #fff3cd;
+    color: #856404;
+}
+
+.badge-info {
+    background: #d1ecf1;
+    color: #0c5460;
+}
+
+.btn-small {
+    padding: 5px 10px;
+    background: #007bff;
+    color: white;
+    border-radius: 4px;
+    text-decoration: none;
+    font-size: 12px;
+}
+
+.btn-small:hover {
+    background: #0056b3;
+}
+</style>
+{% endblock %}

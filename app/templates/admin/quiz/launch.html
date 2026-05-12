@@ -1,0 +1,286 @@
+{% extends "layouts/admin_base.html" %}
+
+{% block title %}Launch Quiz - {{ quiz.title }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Launch Quiz: {{ quiz.title }}</h1>
+    <a href="{{ url_for('quiz.quiz_list') }}" class="btn btn-secondary">Back to Quizzes</a>
+</div>
+
+<div class="section">
+    <h2>Share Quiz Access Credentials</h2>
+    
+    <div class="quiz-info-box">
+        <p><strong>Quiz:</strong> {{ quiz.title }}</p>
+        <p><strong>Subject:</strong> {{ quiz.subject }}</p>
+        <p><strong>Batch:</strong> {{ quiz.batch_name }}</p>
+        <p><strong>Duration:</strong> {{ quiz.duration_minutes }} minutes</p>
+        <p><strong>Start:</strong> {{ quiz.start_datetime.strftime('%Y-%m-%d %H:%M') }}</p>
+        <p><strong>End:</strong> {{ quiz.end_datetime.strftime('%Y-%m-%d %H:%M') }}</p>
+    </div>
+    
+    <div class="credentials-box">
+        <h3>Student Access Link</h3>
+        <p class="instruction">Share this link with students:</p>
+        
+        <div class="link-box">
+            <input type="text" id="accessLink" readonly value="{{ url_for('student.quiz_login_page', login_id=login_id, _external=True) }}">
+            <button type="button" onclick="copyToClipboard(event, 'accessLink')" class="btn btn-small">Copy Link</button>
+        </div>
+        
+        <h3>Login Credentials</h3>
+        <p class="instruction">Students will use these credentials to enter the quiz:</p>
+        
+        <div class="credentials-display">
+            <div class="credential">
+                <label>Login ID:</label>
+                <div class="credential-value">
+                    <code>{{ login_id }}</code>
+                    <button type="button" onclick="copyToClipboard(event, 'loginId')" class="btn btn-small">Copy</button>
+                </div>
+                <input type="hidden" id="loginId" value="{{ login_id }}">
+            </div>
+            
+            <div class="credential">
+                <label>Password:</label>
+                <div class="credential-value">
+                    {% if show_password and password %}
+                    <code id="passwordField">{{ password }}</code>
+                    <button type="button" onclick="copyToClipboard(event, 'passwordField')" class="btn btn-small">Copy</button>
+                    <div class="alert alert-info" style="margin-top: 10px;">
+                        <strong>⚠️ Important:</strong> Save this password securely. It cannot be retrieved later. Share it with students immediately.
+                    </div>
+                    {% else %}
+                    <p class="note">Password was generated when the credentials were created. It's encrypted and cannot be displayed again.</p>
+                    <form method="POST" style="margin-top: 10px;">
+                        <button type="submit" formaction="{{ url_for('quiz.regenerate_credentials', quiz_id=quiz.id) }}" class="btn btn-warning" onclick="return confirm('Generate new credentials? The old password will be reset.')">Generate New Credentials</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="action-buttons">
+        <form method="POST" style="display: inline;">
+            <button type="button" onclick="printCredentials()" class="btn btn-primary">Print Credentials</button>
+        </form>
+        <a href="{{ url_for('quiz.live_status', quiz_id=quiz.id) }}" class="btn btn-primary">View Live Status</a>
+        <a href="{{ url_for('results.results_quiz', quiz_id=quiz.id) }}" class="btn btn-secondary">View Results</a>
+    </div>
+</div>
+
+<script>
+function copyToClipboard(event, elementId) {
+    const element = document.getElementById(elementId);
+    let textToCopy = '';
+    const button = event.currentTarget;
+    
+    if (element.tagName === 'CODE' || element.tagName === 'DIV') {
+        textToCopy = element.textContent.trim();
+    } else {
+        textToCopy = element.value;
+    }
+    
+    navigator.clipboard.writeText(textToCopy).then(() => {
+        const originalText = button.textContent;
+        button.textContent = 'Copied!';
+        setTimeout(() => {
+            button.textContent = originalText;
+        }, 2000);
+    }).catch(() => {
+        // Fallback for older browsers
+        const textarea = document.createElement('textarea');
+        textarea.value = textToCopy;
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        
+        const originalText = button.textContent;
+        button.textContent = 'Copied!';
+        setTimeout(() => {
+            button.textContent = originalText;
+        }, 2000);
+    });
+}
+
+function printCredentials() {
+    const link = document.getElementById('accessLink').value;
+    const loginId = document.getElementById('loginId').value;
+    const passwordField = document.getElementById('passwordField');
+    const password = passwordField ? passwordField.textContent.trim() : 'Contact Administrator';
+    
+    const printWindow = window.open('', '', 'width=600,height=400');
+    printWindow.document.write(`
+        <html>
+        <head><title>Quiz Credentials</title></head>
+        <body style="font-family: Arial, sans-serif; padding: 40px;">
+            <h1>{{ quiz.title }}</h1>
+            <p><strong>Subject:</strong> {{ quiz.subject }}</p>
+            <p><strong>Batch:</strong> {{ quiz.batch_name }}</p>
+            <p><strong>Duration:</strong> {{ quiz.duration_minutes }} minutes</p>
+            <hr>
+            <h2>Student Access Details</h2>
+            <p><strong>Access Link:</strong></p>
+            <p style="word-break: break-all;"><code>${link}</code></p>
+            <p><strong>Login ID:</strong></p>
+            <p style="font-size: 18px; font-weight: bold;"><code>${loginId}</code></p>
+            <p><strong>Password:</strong></p>
+            <p style="font-size: 18px; font-weight: bold;"><code>${password}</code></p>
+            <hr>
+            <p><strong>Instructions for Students:</strong></p>
+            <ol>
+                <li>Open the provided link</li>
+                <li>Enter the Login ID</li>
+                <li>Enter the Password</li>
+                <li>Complete the quiz</li>
+            </ol>
+            <p style="margin-top: 30px; font-size: 12px; color: #666;">Printed on: ${new Date().toLocaleString()}</p>
+        </body>
+        </html>
+    `);
+    printWindow.document.close();
+    printWindow.print();
+}
+</script>
+
+<style>
+.quiz-info-box {
+    background: #f5f5f5;
+    padding: 20px;
+    border-radius: 4px;
+    margin-bottom: 30px;
+    border-left: 4px solid #667eea;
+}
+
+.quiz-info-box p {
+    margin: 8px 0;
+    font-size: 14px;
+}
+
+.credentials-box {
+    background: white;
+    border-radius: 4px;
+    padding: 20px;
+    margin-bottom: 30px;
+}
+
+.credentials-box h3 {
+    margin-top: 20px;
+    margin-bottom: 10px;
+    color: #333;
+}
+
+.credentials-box h3:first-child {
+    margin-top: 0;
+}
+
+.instruction {
+    color: #666;
+    font-size: 13px;
+    margin-bottom: 10px;
+}
+
+.link-box, .credentials-display {
+    background: #f9f9f9;
+    padding: 15px;
+    border-radius: 4px;
+    margin-bottom: 20px;
+}
+
+.link-box {
+    display: flex;
+    gap: 10px;
+}
+
+.link-box input {
+    flex: 1;
+    padding: 10px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-family: monospace;
+}
+
+.credential {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 15px;
+}
+
+.credential:last-child {
+    margin-bottom: 0;
+}
+
+.credential label {
+    font-weight: 600;
+    min-width: 100px;
+    color: #333;
+}
+
+.credential-value {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.credential-value code {
+   background: white;
+    padding: 5px 10px;
+    border-radius: 4px;
+    border: 1px solid #ddd;
+    font-family: monospace;
+    font-weight: 600;
+}
+
+.credential-value p {
+    margin: 0;
+    font-size: 12px;
+    color: #666;
+}
+
+.note {
+    font-size: 12px;
+    color: #666;
+    background: #fff8e1;
+    padding: 10px;
+    border-radius: 4px;
+    border-left: 3px solid #ffc107;
+}
+
+.action-buttons {
+    display: flex;
+    gap: 10px;
+}
+
+.btn-warning {
+    background-color: #ff9800;
+    color: white;
+    padding: 8px 16px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.btn-warning:hover {
+    background-color: #e68900;
+}
+
+.alert {
+    padding: 12px 15px;
+    border-radius: 4px;
+    border-left: 4px solid;
+    margin: 10px 0;
+}
+
+.alert-info {
+    background-color: #e3f2fd;
+    color: #1976d2;
+    border-left-color: #1976d2;
+}
+</style>
+{% endblock %}

@@ -1,0 +1,364 @@
+{% extends "layouts/admin_base.html" %}
+
+{% block title %}Import Preview - {{ quiz.title }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Review Extracted Questions</h1>
+    <small>{{ questions|length }} questions extracted from document</small>
+    <a href="{{ url_for('question.manage_questions', quiz_id=quiz.id) }}" class="btn btn-secondary">Cancel</a>
+</div>
+
+<div class="preview-container">
+    <div class="actions-bar">
+        <button onclick="addAllQuestions()" class="btn btn-success">✓ Add All as Short Answer</button>
+        <button onclick="goBack()" class="btn btn-secondary">← Back to Upload</button>
+    </div>
+    
+    <div id="questionsPreview">
+        {% for idx, question in enumerate(questions, 1) %}
+        <div class="question-card" id="q{{ idx }}">
+            <div class="question-header">
+                <span class="q-number">Q{{ idx }}</span>
+                <span class="q-type-badge">Short Answer</span>
+                <button onclick="deleteQuestion({{ idx }})" class="btn-delete" title="Delete this question">✕</button>
+            </div>
+            
+            <div class="question-text">
+                {{ question[:200] }}{% if question|length > 200 %}...{% endif %}
+            </div>
+            
+            <div class="full-text" style="display:none;">
+                {{ question }}
+            </div>
+            
+            <div class="question-actions">
+                <button onclick="toggleFullText({{ idx }})" class="btn-small">Show Full</button>
+                <button onclick="editQuestion({{ idx }})" class="btn-small">Edit</button>
+                <button onclick="addSingleQuestion({{ idx }})" class="btn-small btn-add">Add to Quiz</button>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    
+    <div class="no-questions" id="noQuestions" style="display:none;">
+        <p>No questions to display.</p>
+    </div>
+</div>
+
+<script>
+const quizId = {{ quiz.id }};
+const subject = '{{ subject }}';
+let allQuestions = [
+    {% for idx, question in enumerate(questions, 1) %}
+    { id: {{ idx }}, text: `{{ question | replace("`", "\\`") }}` }{{ "," if not loop.last else "" }}
+    {% endfor %}
+];
+
+function deleteQuestion(idx) {
+    const card = document.getElementById('q' + idx);
+    if (card) {
+        card.style.opacity = '0.5';
+        card.style.textDecoration = 'line-through';
+        const button = card.querySelector('.btn-add');
+        button.textContent = 'Deleted';
+        button.disabled = true;
+        card.dataset.deleted = 'true';
+    }
+    updateEmptyState();
+}
+
+function updateEmptyState() {
+    const cards = document.querySelectorAll('.question-card:not([data-deleted="true"])');
+    document.getElementById('noQuestions').style.display = cards.length === 0 ? 'block' : 'none';
+}
+
+function toggleFullText(idx) {
+    const card = document.getElementById('q' + idx);
+    const fullText = card.querySelector('.full-text');
+    const btn = event.target;
+    
+    if (fullText.style.display === 'none') {
+        fullText.style.display = 'block';
+        btn.textContent = 'Hide Full';
+    } else {
+        fullText.style.display = 'none';
+        btn.textContent = 'Show Full';
+    }
+}
+
+function editQuestion(idx) {
+    const card = document.getElementById('q' + idx);
+    const fullText = card.querySelector('.full-text');
+    const text = (fullText.textContent || fullText.innerText).trim();
+    
+    const newText = prompt("Edit question text:", text);
+    if (newText !== null && newText.trim()) {
+        allQuestions.find(q => q.id === idx).text = newText;
+        card.querySelector('.question-text').textContent = newText.substring(0, 200) + (newText.length > 200 ? '...' : '');
+        fullText.textContent = newText;
+    }
+}
+
+function addSingleQuestion(idx) {
+    if (document.getElementById('q' + idx).dataset.deleted === 'true') {
+        alert('This question was deleted.');
+        return;
+    }
+    
+    const question = allQuestions.find(q => q.id === idx);
+    if (!question) return;
+    
+    // Create hidden form and submit
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = `{{ url_for('question.add_direct_question', quiz_id=quiz.id) }}`;
+    form.innerHTML = `
+        <input type="hidden" name="action" value="create_and_add">
+        <input type="hidden" name="subject" value="${subject}">
+        <input type="hidden" name="question_type" value="SHORT_ANSWER">
+        <input type="hidden" name="question_text" value="${question.text}">
+        <input type="hidden" name="short_answer" value="[Manual grading required]">
+        <input type="hidden" name="marks" value="1">
+        <input type="hidden" name="negative_marks" value="0">
+    `;
+    document.body.appendChild(form);
+    form.submit();
+    document.body.removeChild(form);
+}
+
+function addAllQuestions() {
+    const cards = document.querySelectorAll('.question-card:not([data-deleted="true"])');
+    if (cards.length === 0) {
+        alert('No questions to add. Please delete the line above or upload a different document.');
+        return;
+    }
+    
+    if (confirm(`Add all ${cards.length} questions to the quiz?`)) {
+        // Add all questions
+        let count = 0;
+        const questionsToAdd = allQuestions.filter(q => {
+            const card = document.getElementById('q' + q.id);
+            return card && card.dataset.deleted !== 'true';
+        });
+        
+        // Process sequentially to avoid race conditions
+        processQuestion(questionsToAdd, 0);
+    }
+}
+
+function processQuestion(questionsToAdd, index) {
+    if (index >= questionsToAdd.length) {
+        // All done
+        setTimeout(() => {
+            window.location.href = `{{ url_for('question.manage_questions', quiz_id=quiz.id) }}`;
+        }, 1000);
+        return;
+    }
+    
+    const question = questionsToAdd[index];
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = `{{ url_for('question.add_direct_question', quiz_id=quiz.id) }}`;
+    form.innerHTML = `
+        <input type="hidden" name="action" value="create_and_add">
+        <input type="hidden" name="subject" value="${subject}">
+        <input type="hidden" name="question_type" value="SHORT_ANSWER">
+        <input type="hidden" name="question_text" value="${question.text}">
+        <input type="hidden" name="short_answer" value="[Manual grading required]">
+        <input type="hidden" name="marks" value="1">
+        <input type="hidden" name="negative_marks" value="0">
+    `;
+    document.body.appendChild(form);
+    form.submit();
+    
+    // Process next after short delay
+    setTimeout(() => {
+        document.body.removeChild(form);
+        processQuestion(questionsToAdd, index + 1);
+    }, 500);
+}
+
+function goBack() {
+    window.history.back();
+}
+
+// Initialize
+updateEmptyState();
+</script>
+
+<style>
+.preview-container {
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.actions-bar {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+    padding: 15px;
+    background: #f0f7ff;
+    border-radius: 8px;
+    border-left: 4px solid #2196F3;
+}
+
+#questionsPreview {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.question-card {
+    background: white;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    transition: all 0.2s;
+}
+
+.question-card:hover {
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    border-color: #2196F3;
+}
+
+.question-header {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 15px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.q-number {
+    font-weight: bold;
+    color: #2196F3;
+    font-size: 16px;
+    min-width: 30px;
+}
+
+.q-type-badge {
+    background: #e3f2fd;
+    color: #1976d2;
+    padding: 4px 8px;
+    border-radius: 3px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.btn-delete {
+    margin-left: auto;
+    background: #f44336;
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 28px;
+    height: 28px;
+    cursor: pointer;
+    font-weight: bold;
+    transition: background 0.2s;
+}
+
+.btn-delete:hover {
+    background: #d32f2f;
+}
+
+.question-text {
+    font-size: 14px;
+    color: #333;
+    line-height: 1.6;
+    margin-bottom: 15px;
+}
+
+.full-text {
+    background: #f5f5f5;
+    padding: 15px;
+    border-radius: 4px;
+    font-size: 13px;
+    color: #555;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    margin-bottom: 15px;
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.question-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.btn-small {
+    padding: 8px 12px;
+    background: #f0f0f0;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    transition: all 0.2s;
+}
+
+.btn-small:hover {
+    background: #e0e0e0;
+    border-color: #999;
+}
+
+.btn-add {
+    background: #4CAF50;
+    color: white;
+    border: none;
+    margin-left: auto;
+}
+
+.btn-add:hover {
+    background: #45a049;
+}
+
+.btn {
+    padding: 10px 15px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 13px;
+}
+
+.btn-secondary {
+    background: #f0f0f0;
+    color: #333;
+}
+
+.btn-secondary:hover {
+    background: #e0e0e0;
+}
+
+.btn-success {
+    background: #4CAF50;
+    color: white;
+}
+
+.btn-success:hover {
+    background: #45a049;
+}
+
+.no-questions {
+    text-align: center;
+    padding: 40px 20px;
+    background: #f5f5f5;
+    border-radius: 8px;
+    color: #999;
+}
+
+.page-header small {
+    display: block;
+    color: #999;
+    font-size: 13px;
+    margin-top: 5px;
+}
+</style>
+{% endblock %}

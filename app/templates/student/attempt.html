@@ -1,0 +1,377 @@
+{% extends "layouts/student_base.html" %}
+
+{% block title %}Quiz - {{ quiz.title }}{% endblock %}
+
+{% block content %}
+<div class="attempt-layout">
+    <!-- Header -->
+    <div class="attempt-header">
+        <div class="header-left">
+            <h2>{{ quiz.title }}</h2>
+            <p>{{ quiz.subject }} - {{ quiz.batch_name }}</p>
+        </div>
+        <div class="header-right">
+            <div class="timer" id="timer">
+                <span class="time">{{ time_remaining|int }}:00</span>
+                <p>Time Remaining</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="attempt-container">
+        <!-- Sidebar Navigation -->
+        <aside class="question-nav">
+            <h3>Questions</h3>
+            <div class="nav-buttons">
+                {% for question, qq in questions %}
+                <button class="nav-btn" data-q="{{ question.id }}">
+                    {{ loop.index }}
+                </button>
+                {% endfor %}
+            </div>
+            <button id="submitBtn" class="btn-submit-quiz">Submit Quiz</button>
+        </aside>
+        
+        <!-- Main Content -->
+        <main class="question-content">
+            {% for question, qq in questions %}
+            <div class="question-card" data-q="{{ question.id }}" style="{% if loop.first %}display: block;{% else %}display: none;{% endif %}">
+                <div class="question-header">
+                    <h3>Question {{ loop.index }} of {{ questions|length }}</h3>
+                </div>
+                
+                <div class="question-text">
+                    {{ question.question_text }}
+                </div>
+                
+                {% if question.question_type == 'MCQ' %}
+                <div class="options">
+                    {% set options = question.options_json %}
+                    {% if options %}
+                        {% for key, value in options.items() %}
+                        <label class="option">
+                            <input type="radio" name="q{{ question.id }}" value="{{ key }}"
+                                   {% if student_answers.get(question.id) and student_answers[question.id].selected_answer == key %}checked{% endif %}
+                                   onchange="autosave({{ question.id }}, '{{ key }}')">
+                            <span class="option-letter">{{ key }}</span>
+                            <span class="option-text">{{ value }}</span>
+                        </label>
+                        {% endfor %}
+                    {% endif %}
+                </div>
+                
+                {% elif question.question_type == 'TRUE_FALSE' %}
+                <div class="options">
+                    <label class="option">
+                        <input type="radio" name="q{{ question.id }}" value="TRUE"
+                               {% if student_answers.get(question.id) and student_answers[question.id].selected_answer == 'TRUE' %}checked{% endif %}
+                               onchange="autosave({{ question.id }}, 'TRUE')">
+                        <span>True</span>
+                    </label>
+                    <label class="option">
+                        <input type="radio" name="q{{ question.id }}" value="FALSE"
+                               {% if student_answers.get(question.id) and student_answers[question.id].selected_answer == 'FALSE' %}checked{% endif %}
+                               onchange="autosave({{ question.id }}, 'FALSE')">
+                        <span>False</span>
+                    </label>
+                </div>
+                
+                {% else %}
+                <div class="answer-input">
+                    <textarea name="q{{ question.id }}" placeholder="Enter your answer..."
+                              onchange="autosave({{ question.id }}, this.value)">{{ student_answers.get(question.id).selected_answer if student_answers.get(question.id) else '' }}</textarea>
+                </div>
+                {% endif %}
+                
+                <div class="question-nav-buttons">
+                    {% if loop.index > 1 %}
+                    <button type="button" class="btn-prev" onclick="showQuestion({{ loop.index - 2 }})">← Previous</button>
+                    {% endif %}
+                    {% if not loop.last %}
+                    <button type="button" class="btn-next" onclick="showQuestion({{ loop.index }})">Next →</button>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </main>
+    </div>
+</div>
+
+<script>
+const attemptId = {{ attempt.id }};
+const loginId = {{ login_id|tojson }};
+const totalQuestions = {{ questions|length }};
+let timeRemaining = {{ time_remaining|int }};
+
+function autosave(questionId, answer) {
+    fetch(`/quiz/${loginId}/autosave/${attemptId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            question_id: questionId,
+            answer: answer
+        })
+    });
+}
+
+function showQuestion(index) {
+    document.querySelectorAll('.question-card').forEach(q => q.style.display = 'none');
+    const firstQuestion = document.querySelector(`[data-q]`);
+    const questions = Array.from(document.querySelectorAll('.question-card'));
+    if (questions[index]) {
+        questions[index].style.display = 'block';
+    }
+}
+
+document.getElementById('submitBtn').addEventListener('click', function() {
+    if (confirm('Are you sure you want to submit the quiz? You cannot change answers after submission.')) {
+        fetch(`/quiz/${loginId}/submit/${attemptId}`, {
+            method: 'POST'
+        }).then(r => r.json()).then(data => {
+            if (data.success) {
+                window.location.href = data.redirect_url;
+            }
+        });
+    }
+});
+
+// Update timer
+setInterval(function() {
+    timeRemaining--;
+    const minutes = Math.floor(timeRemaining / 60);
+    const seconds = timeRemaining % 60;
+    document.getElementById('timer').querySelector('.time').textContent = 
+        `${minutes}:${seconds.toString().padStart(2, '0')}`;
+    
+    if (timeRemaining <= 0) {
+        // Auto-submit
+        fetch(`/quiz/${loginId}/submit/${attemptId}`, {
+            method: 'POST'
+        }).then(r => r.json()).then(data => {
+            window.location.href = data.redirect_url;
+        });
+    }
+}, 1000);
+</script>
+
+<style>
+.attempt-layout {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    background: #f5f5f5;
+}
+
+.attempt-header {
+    background: white;
+    border-bottom: 2px solid #ddd;
+    padding: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.header-left h2 {
+    margin: 0;
+    color: #333;
+}
+
+.header-left p {
+    margin: 5px 0 0 0;
+    color: #666;
+    font-size: 13px;
+}
+
+.timer {
+    background: #fff3cd;
+    padding: 15px 25px;
+    border-radius: 8px;
+    text-align: center;
+    border-left: 4px solid #ffc107;
+}
+
+.timer .time {
+    display: block;
+    font-size: 24px;
+    font-weight: bold;
+    color: #ff6b6b;
+}
+
+.timer p {
+    margin: 5px 0 0 0;
+    font-size: 12px;
+    color: #666;
+}
+
+.attempt-container {
+    display: flex;
+    flex: 1;
+    gap: 20px;
+    padding: 20px;
+    max-width: 1400px;
+    margin: 0 auto;
+    width: 100%;
+}
+
+.question-nav {
+    width: 200px;
+    background: white;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    height: fit-content;
+    position: sticky;
+    top: 20px;
+}
+
+.question-nav h3 {
+    margin-top: 0;
+    color: #333;
+    font-size: 14px;
+    text-transform: uppercase;
+}
+
+.nav-buttons {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.nav-btn {
+    width: 100%;
+    aspect-ratio: 1;
+    border: 2px solid #ddd;
+    background: white;
+    border-radius: 4px;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.nav-btn:hover {
+    border-color: #667eea;
+}
+
+.btn-submit-quiz {
+    width: 100%;
+    padding: 10px;
+    background: #28a745;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.btn-submit-quiz:hover {
+    background: #218838;
+}
+
+.question-content {
+    flex: 1;
+    background: white;
+    border-radius: 8px;
+    padding: 30px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.question-card {
+    display: none;
+}
+
+.question-header {
+    margin-bottom: 20px;
+}
+
+.question-header h3 {
+    margin: 0;
+    color: #667eea;
+    font-size: 14px;
+    text-transform: uppercase;
+}
+
+.question-text {
+    font-size: 18px;
+    color: #333;
+    margin-bottom: 25px;
+    line-height: 1.6;
+}
+
+.options {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+.option {
+    display: flex;
+    align-items: center;
+    padding: 15px;
+    border: 2px solid #ddd;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.option:hover {
+    background: #f5f5f5;
+    border-color: #667eea;
+}
+
+.option input[type="radio"] {
+    margin-right: 15px;
+    cursor: pointer;
+}
+
+.option-letter {
+    background: #667eea;
+    color: white;
+    padding: 5px 10px;
+    border-radius: 4px;
+    font-weight: 600;
+    margin-right: 10px;
+    min-width: 30px;
+    text-align: center;
+}
+
+.option-text {
+    flex: 1;
+}
+
+.answer-input textarea {
+    width: 100%;
+    min-height: 150px;
+    padding: 15px;
+    border: 2px solid #ddd;
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 14px;
+}
+
+.question-nav-buttons {
+    display: flex;
+    gap: 10px;
+    margin-top: 25px;
+}
+
+.btn-prev, .btn-next {
+    flex: 1;
+    padding: 10px;
+    background: #667eea;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.btn-prev:hover, .btn-next:hover {
+    background: #5568d3;
+}
+</style>
+{% endblock %}

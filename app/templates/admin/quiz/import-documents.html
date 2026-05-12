@@ -1,0 +1,318 @@
+{% extends "layouts/admin_base.html" %}
+
+{% block title %}Import from Documents - {{ quiz.title }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Import Questions from Documents</h1>
+    <a href="{{ url_for('question.manage_questions', quiz_id=quiz.id) }}" class="btn btn-secondary">Back</a>
+</div>
+
+<div class="import-container">
+    <div class="section">
+        <h2>📄 Upload Document</h2>
+        <p class="description">Upload a PDF or Word document containing your questions. The system will extract and parse the text to create questions.</p>
+        
+        <form method="POST" enctype="multipart/form-data" class="upload-form">
+            <div class="form-group">
+                <label for="doc_file">Select File (PDF, DOCX, DOC) *</label>
+                <div class="file-input-wrapper">
+                    <input type="file" id="doc_file" name="doc_file" accept=".pdf,.doc,.docx" required onchange="updateFileName()">
+                    <span class="file-name">No file chosen</span>
+                </div>
+                <small>Max file size: 10 MB</small>
+            </div>
+            
+            <div class="form-group">
+                <label for="doc_subject">Subject for Questions (Optional)</label>
+                <input type="text" id="doc_subject" name="subject" placeholder="e.g., Mathematics, Science, English, History">
+            </div>
+            
+            <button type="submit" class="btn btn-primary btn-large">Upload & Extract</button>
+        </form>
+    </div>
+    
+    <div class="section info-section">
+        <h3>📋 How to Format Your Document</h3>
+        <div class="format-guide">
+            <div class="guide-item">
+                <h4>✓ Recommended Format</h4>
+                <pre>Question 1: What is the capital of France?
+Question 2: What is 2 + 2?
+Question 3: Explain photosynthesis.</pre>
+            </div>
+            
+            <div class="guide-item">
+                <h4>✓ With Options Format (MCQ)</h4>
+                <pre>What is the capital of France?
+A) Paris
+B) London
+C) Berlin
+D) Madrid
+Answer: A
+
+What is the largest planet?
+A) Mercury
+B) Mars
+C) Jupiter
+D) Saturn
+Answer: C</pre>
+            </div>
+            
+            <div class="guide-item">
+                <h4>📌 Important Notes</h4>
+                <ul>
+                    <li>Each question should be clearly separated (different paragraphs)</li>
+                    <li>Questions work best when one per paragraph</li>
+                    <li>System will attempt to identify options and correct answers</li>
+                    <li>You can edit all extracted questions before saving</li>
+                    <li>Short answer questions will be created by default</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    
+    <div class="section support-section">
+        <h3>Supported Formats</h3>
+        <div class="format-list">
+            <div class="format-item">
+                <span class="icon">📕</span>
+                <div>
+                    <strong>PDF Files</strong>
+                    <small>All PDF versions supported</small>
+                </div>
+            </div>
+            <div class="format-item">
+                <span class="icon">📗</span>
+                <div>
+                    <strong>Word Documents (.docx)</strong>
+                    <small>Modern Word format</small>
+                </div>
+            </div>
+            <div class="format-item">
+                <span class="icon">📘</span>
+                <div>
+                    <strong>Legacy Word (.doc)</strong>
+                    <small>Older Microsoft Word format</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function updateFileName() {
+    const input = document.getElementById('doc_file');
+    const fileNameSpan = document.querySelector('.file-name');
+    if (input.files && input.files[0]) {
+        fileNameSpan.textContent = input.files[0].name;
+    } else {
+        fileNameSpan.textContent = 'No file chosen';
+    }
+}
+</script>
+
+<style>
+.import-container {
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.section {
+    background: white;
+    border-radius: 8px;
+    padding: 25px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.description {
+    color: #666;
+    font-size: 14px;
+    margin-bottom: 20px;
+    line-height: 1.6;
+}
+
+.upload-form {
+    padding: 20px;
+    background: #f9f9f9;
+    border-radius: 6px;
+    border: 2px dashed #2196F3;
+}
+
+.file-input-wrapper {
+    position: relative;
+    display: block;
+    margin: 10px 0;
+}
+
+.file-input-wrapper input {
+    display: none;
+}
+
+.file-input-wrapper::before {
+    content: '📁 Choose File';
+    display: block;
+    padding: 12px 15px;
+    background: #2196F3;
+    color: white;
+    border-radius: 4px;
+    cursor: pointer;
+    text-align: center;
+    font-weight: 600;
+    transition: background 0.2s;
+}
+
+.file-input-wrapper:hover::before {
+    background: #1976d2;
+}
+
+.file-input-wrapper input:focus + .file-name {
+    display: block;
+}
+
+.file-name {
+    display: block;
+    margin-top: 8px;
+    color: #666;
+    font-size: 13px;
+    padding: 5px 0;
+}
+
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 600;
+    color: #333;
+}
+
+.form-group input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 14px;
+}
+
+.form-group small {
+    display: block;
+    margin-top: 5px;
+    color: #999;
+    font-size: 12px;
+}
+
+.btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: background 0.2s;
+}
+
+.btn-primary {
+    background: #2196F3;
+    color: white;
+}
+
+.btn-primary:hover {
+    background: #1976d2;
+}
+
+.btn-large {
+    width: 100%;
+    padding: 12px;
+    font-size: 15px;
+}
+
+.info-section {
+    background: #f0f7ff;
+    border-left: 4px solid #2196F3;
+}
+
+.format-guide {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 20px;
+}
+
+.guide-item {
+    padding: 15px;
+    background: white;
+    border-radius: 4px;
+    border: 1px solid #e0e0e0;
+}
+
+.guide-item h4 {
+    margin-top: 0;
+    color: #2196F3;
+    margin-bottom: 10px;
+}
+
+.guide-item pre {
+    background: #f5f5f5;
+    padding: 10px;
+    border-radius: 3px;
+    font-size: 11px;
+    overflow-x: auto;
+    margin: 0;
+}
+
+.guide-item ul {
+    list-style-position: inside;
+    margin: 0;
+    padding-left: 0;
+}
+
+.guide-item li {
+    margin: 5px 0;
+    color: #555;
+    font-size: 13px;
+}
+
+.support-section {
+    background: #fffbf0;
+    border-left: 4px solid #ff9800;
+}
+
+.support-section h3 {
+    color: #f57c00;
+    margin-top: 0;
+}
+
+.format-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 15px;
+}
+
+.format-item {
+    display: flex;
+    align-items: flex-start;
+    padding: 15px;
+    background: white;
+    border-radius: 4px;
+    border: 1px solid #ffe0b2;
+}
+
+.format-item .icon {
+    font-size: 32px;
+    margin-right: 15px;
+}
+
+.format-item strong {
+    display: block;
+    color: #333;
+    margin-bottom: 3px;
+}
+
+.format-item small {
+    color: #999;
+    font-size: 12px;
+}
+</style>
+{% endblock %}

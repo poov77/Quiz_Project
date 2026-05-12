@@ -1,0 +1,263 @@
+{% extends "layouts/admin_base.html" %}
+
+{% block title %}Attempt Details - {{ attempt.student_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Attempt Details</h1>
+    <a href="{{ url_for('results.results_index') }}" class="btn btn-secondary">Back to Results</a>
+</div>
+
+<!-- Student Info -->
+<div class="info-box">
+    <div class="info-row">
+        <div class="info-group">
+            <label>Student Name:</label>
+            <strong>{{ attempt.student_name }}</strong>
+        </div>
+        <div class="info-group">
+            <label>Register Number:</label>
+            <strong>{{ attempt.register_number }}</strong>
+        </div>
+        <div class="info-group">
+            <label>Email:</label>
+            <strong>{{ attempt.email or '-' }}</strong>
+        </div>
+    </div>
+    
+    <!-- Quiz & Score Info -->
+    <div class="score-section">
+        <div class="score-card">
+            <div class="score-value">{{ attempt.score if attempt.score is not none else '-' }}</div>
+            <div class="score-label">Score</div>
+        </div>
+        <div class="score-card">
+            <div class="score-value">{% if attempt.percentage %}{{ "%.1f"|format(attempt.percentage) }}%{% else %}-{% endif %}</div>
+            <div class="score-label">Percentage</div>
+        </div>
+        <div class="score-card">
+            <div class="score-value">
+                {% if attempt.pass_fail == 'PASS' %}
+                <span style="color: #27ae60;">PASS</span>
+                {% elif attempt.pass_fail == 'FAIL' %}
+                <span style="color: #e74c3c;">FAIL</span>
+                {% else %}
+                <span style="color: #f39c12;">PENDING</span>
+                {% endif %}
+            </div>
+            <div class="score-label">Result</div>
+        </div>
+    </div>
+    
+    <!-- Timing Info -->
+    <div class="timing-info">
+        <div class="timing-row">
+            <label>Started:</label>
+            <span>{{ attempt.start_time.strftime('%Y-%m-%d %H:%M:%S') if attempt.start_time else '-' }}</span>
+        </div>
+        <div class="timing-row">
+            <label>Submitted:</label>
+            <span>{{ attempt.end_time.strftime('%Y-%m-%d %H:%M:%S') if attempt.end_time else '-' }}</span>
+        </div>
+        <div class="timing-row">
+            <label>Duration:</label>
+            <span>{{ (attempt.time_taken_seconds // 60) if attempt.time_taken_seconds else '-' }} minutes</span>
+        </div>
+    </div>
+</div>
+
+<!-- Question Answers Review -->
+<div class="review-section">
+    <h2>Question Review</h2>
+    
+    {% if student_answers %}
+        {% for answer in student_answers %}
+        <div class="answer-item {% if answer.is_correct %}correct{% else %}incorrect{% endif %}">
+            <div class="question-header">
+                <strong>Q{{ loop.index }}:</strong> {{ answer.question.question_text }}
+                <span class="badge {% if answer.is_correct %}badge-success{% else %}badge-danger{% endif %}">
+                    {{ 'CORRECT' if answer.is_correct else 'INCORRECT' }}
+                </span>
+                <span class="marks">{{ answer.marks_awarded or 0 }} / {{ answer.question.marks }} marks</span>
+            </div>
+            
+            <!-- Show Question Type and Answer -->
+            {% if answer.question.question_type == 'MCQ' %}
+                {% set options = answer.question.options_json | from_json %}
+                <div class="answer-detail">
+                    <strong>Options:</strong><br>
+                    {% for key, value in options.items() %}
+                    <div class="option-item {% if key == answer.question.correct_answer %}correct-answer{% endif %}{% if key == answer.selected_answer and key != answer.question.correct_answer %}selected-wrong{% endif %}">
+                        <strong>({{ key }})</strong> {{ value }}
+                        {% if key == answer.question.correct_answer %}
+                        <span class="label">✓ Correct Answer</span>
+                        {% endif %}
+                        {% if key == answer.selected_answer and answer.is_correct %}
+                        <span class="label">Your Answer ✓</span>
+                        {% elif key == answer.selected_answer and not answer.is_correct %}
+                        <span class="label selected-wrong">Your Answer ✗</span>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            {% elif answer.question.question_type == 'TRUE_FALSE' %}
+                <div class="answer-detail">
+                    <strong>Selected Answer:</strong> {{ answer.selected_answer }}<br>
+                    <strong>Correct Answer:</strong> {{ answer.question.correct_answer }}
+                </div>
+            {% else %}
+                <div class="answer-detail">
+                    <strong>Student Answer:</strong><br>
+                    <div class="short-answer">{{ answer.selected_answer or '[No answer provided]' }}</div>
+                    <strong>Correct Answer:</strong><br>
+                    <div class="short-answer">{{ answer.question.correct_answer }}</div>
+                </div>
+            {% endif %}
+            
+            {% if answer.question.explanation %}
+            <div class="explanation">
+                <strong>Explanation:</strong> {{ answer.question.explanation }}
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    {% else %}
+    <p class="empty-state">No answers recorded.</p>
+    {% endif %}
+</div>
+
+<!-- Admin Actions -->
+<div class="admin-actions">
+    <form method="POST" action="{{ url_for('results.reset_attempt', attempt_id=attempt.id) }}" style="display: inline;">
+        <button type="submit" class="btn btn-warning" onclick="return confirm('Reset this attempt? The student can try again.')">
+            Reset Attempt
+        </button>
+    </form>
+</div>
+
+<style>
+.info-box {
+    background: white;
+    padding: 25px;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    margin-bottom: 20px;
+}
+
+.info-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 20px;
+    margin-bottom: 25px;
+}
+
+.info-group label {
+    display: block;
+    font-size: 12px;
+    color: #7f8c8d;
+    margin-bottom: 5px;
+}
+
+.score-section {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+    margin: 25px 0;
+    padding: 20px 0;
+    border-top: 1px solid #ecf0f1;
+    border-bottom: 1px solid #ecf0f1;
+}
+
+.score-card {
+    text-align: center;
+    padding: 15px;
+    background: #f8f9fa;
+    border-radius: 6px;
+}
+
+.score-value {
+    font-size: 28px;
+    font-weight: bold;
+    color: #2c3e50;
+}
+
+.score-label {
+    font-size: 12px;
+    color: #7f8c8d;
+    margin-top: 5px;
+}
+
+.timing-info {
+    margin-top: 20px;
+}
+
+.timing-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid #ecf0f1;
+}
+
+.timing-row label {
+    font-weight: 600;
+    color: #333;
+}
+
+.review-section {
+    background: white;
+    padding: 25px;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    margin: 20px 0;
+}
+
+.answer-item {
+    padding: 20px;
+    border: 1px solid #ecf0f1;
+    border-radius: 6px;
+    margin-bottom: 15px;
+    background: #fafafa;
+}
+
+.answer-item.correct {
+    border-left: 4px solid #27ae60;
+    background: #f0fdf4;
+}
+
+.answer-item.incorrect {
+    border-left: 4px solid #e74c3c;
+    background: #fef2f2;
+}
+
+.question-header {
+    margin-bottom: 15px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.badge {
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: 3px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.badge-success {
+    background: #d4edda;
+    color: #155724;
+}
+
+.badge-danger {
+    background: #f8d7da;
+    color: #721c24;
+}
+
+.marks {
+    margin-left: auto;
+    font-weight: 600;
+    color: #7f8c8d;
+}
+</style>
+{% endblock %}

@@ -1,0 +1,95 @@
+{% extends "layouts/admin_base.html" %}
+
+{% block title %}Print Results - {{ quiz.title }}{% endblock %}
+
+{% block content %}
+<div class="print-header">
+    <h1>{{ quiz.title }}</h1>
+    <p>Batch: {{ quiz.batch_name }} | Department: {{ quiz.department }} | Semester: {{ quiz.semester }}</p>
+</div>
+
+<table class="print-table">
+    <thead>
+        <tr>
+            <th>S.No</th>
+            <th>Student Name</th>
+            <th>Register Number</th>
+            <th>Score</th>
+            <th>Percentage</th>
+            <th>Result</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for attempt in attempts %}
+        <tr>
+            <td>{{ loop.index }}</td>
+            <td>{{ attempt.student_name }}</td>
+            <td>{{ attempt.register_number }}</td>
+            <td>{{ attempt.score if attempt.score is not none else '-' }}</td>
+            <td>{{ "%.1f"|format(attempt.percentage) if attempt.percentage else '-' }}</td>
+            <td>{{ attempt.pass_fail if attempt.pass_fail else '-' }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<div class="print-footer">
+    <p>Generated on: {{ now.strftime('%Y-%m-%d %H:%M:%S') }}</p>
+</div>
+
+<style>
+@media print {
+    body {
+        margin: 0;
+        padding: 10mm;
+    }
+    .print-header, .print-footer {
+        page-break-inside: avoid;
+    }
+}
+
+.print-header {
+    text-align: center;
+    margin-bottom: 30px;
+    border-bottom: 2px solid #333;
+    padding-bottom: 15px;
+}
+
+.print-header h1 {
+    margin: 0 0 10px 0;
+}
+
+.print-header p {
+    margin: 5px 0;
+    font-size: 14px;
+    color: #555;
+}
+
+.print-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 20px 0;
+}
+
+.print-table th,
+.print-table td {
+    border: 1px solid #333;
+    padding: 12px;
+    text-align: left;
+}
+
+.print-table th {
+    background: #f0f0f0;
+    font-weight: bold;
+}
+
+.print-footer {
+    text-align: center;
+    margin-top: 30px;
+    padding-top: 15px;
+    border-top: 1px solid #ccc;
+    font-size: 12px;
+    color: #666;
+}
+</style>
+{% endblock %}

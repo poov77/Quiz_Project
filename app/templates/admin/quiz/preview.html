@@ -1,0 +1,170 @@
+{% extends "layouts/admin_base.html" %}
+
+{% block title %}Preview - {{ quiz.title }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Quiz Preview: {{ quiz.title }}</h1>
+    <a href="{{ url_for('quiz.quiz_list') }}" class="btn btn-secondary">Back to Quizzes</a>
+</div>
+
+<div class="preview-container">
+    <!-- Quiz Info -->
+    <div class="quiz-info">
+        <h2>{{ quiz.title }}</h2>
+        <p><strong>Subject:</strong> {{ quiz.subject }}</p>
+        <p><strong>Batch:</strong> {{ quiz.batch_name }}</p>
+        <p><strong>Duration:</strong> {{ quiz.duration_minutes }} minutes</p>
+        <p><strong>Total Marks:</strong> {{ quiz.total_marks }}</p>
+        <p><strong>Pass Marks:</strong> {{ quiz.pass_marks }}</p>
+        
+        {% if quiz.description %}
+        <div class="description">
+            <strong>Description:</strong><br>
+            {{ quiz.description }}
+        </div>
+        {% endif %}
+        
+        {% if quiz.instructions %}
+        <div class="instructions">
+            <strong>Instructions:</strong><br>
+            <pre>{{ quiz.instructions }}</pre>
+        </div>
+        {% endif %}
+    </div>
+    
+    <!-- Questions Preview -->
+    <div class="questions-preview">
+        <h3>Questions ({{ quiz_questions|length }})</h3>
+        
+        {% for q in quiz_questions %}
+        <div class="question-preview">
+            <div class="question-text">
+                <strong>Q{{ loop.index }}.</strong> {{ q[0].question_text }}
+                <span class="badge badge-info">{{ q[0].question_type }}</span>
+                <span class="badge badge-warning">{{ q[0].marks }} marks</span>
+            </div>
+            
+            {% if q[0].question_type == 'MCQ' %}
+                {% set options = q[0].options_json | from_json %}
+                <div class="options">
+                    {% for key, value in options.items() %}
+                    <div class="option">
+                        <strong>({{ key }})</strong> {{ value }}
+                    </div>
+                    {% endfor %}
+                </div>
+            {% elif q[0].question_type == 'TRUE_FALSE' %}
+                <div class="options">
+                    <div class="option"><strong>(A)</strong> True</div>
+                    <div class="option"><strong>(B)</strong> False</div>
+                </div>
+            {% else %}
+                <div class="text-area-preview">[Short Answer Question - Text Input]</div>
+            {% endif %}
+            
+            <div class="question-meta">
+                <small>Correct Answer: {{ q[0].correct_answer }}</small>
+                {% if q[0].explanation %}
+                <div>Explanation: {{ q[0].explanation }}</div>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<style>
+.preview-container {
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.quiz-info {
+    background: white;
+    padding: 25px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.description, .instructions {
+    margin-top: 15px;
+    padding: 15px;
+    background: #f9f9f9;
+    border-left: 4px solid #4CAF50;
+    border-radius: 4px;
+}
+
+.instructions pre {
+    white-space: pre-wrap;
+    word-wrap: break-word;
+}
+
+.questions-preview {
+    background: white;
+    padding: 25px;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.question-preview {
+    padding: 20px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    margin-bottom: 15px;
+    background: #fafafa;
+}
+
+.question-text {
+    font-size: 16px;
+    font-weight: 500;
+    margin-bottom: 15px;
+}
+
+.options {
+    margin: 10px 0 15px 20px;
+}
+
+.option {
+    padding: 8px 0;
+    color: #333;
+}
+
+.text-area-preview {
+    padding: 15px;
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    color: #999;
+    font-style: italic;
+}
+
+.question-meta {
+    margin-top: 10px;
+    font-size: 13px;
+    color: #666;
+    padding-top: 10px;
+    border-top: 1px solid #eee;
+}
+
+.badge {
+    display: inline-block;
+    padding: 3px 8px;
+    margin-left: 10px;
+    border-radius: 3px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.badge-info {
+    background: #e3f2fd;
+    color: #1976d2;
+}
+
+.badge-warning {
+    background: #fff3e0;
+    color: #f57c00;
+}
+</style>
+{% endblock %}
